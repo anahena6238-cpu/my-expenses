@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>حاسبة الدخل والمصاريف</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: Tahoma, Arial, sans-serif;
+      background-color: #f1f5f9;
+      margin: 0;
+      padding: 15px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      background: #ffffff;
+      padding: 18px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 460px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+    h2 { text-align: center; color: #0f172a; margin: 0 0 15px; font-size: 20px; }
+
+    /* بطاقات الملخص */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .box {
+      padding: 10px 6px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 12px;
+    }
+    .box strong { display: block; font-size: 15px; margin-top: 4px; }
+    .income-box { background: #ecfdf5; color: #047857; }
+    .expense-box { background: #fef2f2; color: #b91c1c; }
+    .balance-box { background: #eff6ff; color: #1d4ed8; }
+
+    /* نموذج الإدخال */
+    .form-group { margin-bottom: 10px; }
+    label { display: block; font-size: 13px; color: #475569; margin-bottom: 4px; }
+    input, select, .btn {
+      width: 100%;
+      padding: 11px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 15px;
+      font-family: inherit;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn {
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      color: white;
+      margin-top: 6px;
+    }
+    .btn-add { background-color: #2563eb; }
+
+    /* شريط الفلترة والتصدير */
+    .filter-bar {
+      display: flex;
+      gap: 6px;
+      margin: 16px 0 10px;
+    }
+    .filter-btn {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .filter-btn.active {
+      background: #0f172a;
+      color: white;
+      border-color: #0f172a;
+    }
+    .actions-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .action-btn {
+      padding: 9px 4px;
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-excel { background: #16a34a; }
+    .btn-pdf { background: #dc2626; }
+    .btn-share { background: #0d9488; }
+
+    /* قائمة العمليات */
+    ul { list-style: none; padding: 0; margin: 0; }
+    li {
+      background: #f8fafc;
+      padding: 10px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-right: 4px solid #ccc;
+    }
+    li.income { border-right-color: #16a34a; }
+    li.expense { border-right-color: #dc2626; }
+    .tx-info strong { display: block; font-size: 14px; color: #1e293b; }
+    .tx-info small { color: #64748b; font-size: 12px; }
+    .tx-right { display: flex; align-items: center; gap: 8px; }
+    .tx-amount { font-weight: bold; font-size: 14px; }
+    .income .tx-amount { color: #16a34a; }
+    .expense .tx-amount { color: #dc2626; }
+    .delete-btn {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .empty-msg { text-align: center; color: #94a3b8; font-size: 14px; padding: 15px 0; }
+
+    /* تنسيق الطباعة / PDF */
+    .print-only { display: none; }
+    @media print {
+      body { background: white; padding: 0; }
+      .container { box-shadow: none; max-width: 100%; }
+      .form-section, .filter-bar, .actions-bar, .delete-btn { display: none !important; }
+      .print-only { display: block; text-align: center; margin-bottom: 10px; color: #475569; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>💼 متابعة الدخل والمصاريف</h2>
+  <div class="print-only" id="printSubtitle"></div>
+
+  <!-- ملخص الحساب -->
+  <div class="summary">
+    <div class="box income-box">الدخل<strong id="totalIncome">0</strong></div>
+    <div class="box expense-box">المصاريف<strong id="totalExpense">0</strong></div>
+    <div class="box balance-box">المتبقي معاك<strong id="totalBalance">0</strong></div>
+  </div>
+
+  <!-- نموذج إضافة عملية -->
+  <div class="form-section">
+    <div class="row-2 form-group">
+      <div>
+        <label>النوع</label>
+        <select id="txType">
+          <option value="expense">مصروف (-)</option>
+          <option value="income">دخل (+)</option>
+        </select>
+      </div>
+      <div>
+        <label>التاريخ</label>
+        <input type="date" id="txDate">
+      </div>
+    </div>
+
+    <div class="row-2 form-group">
+      <div>
+        <label>البيان</label>
+        <input type="text" id="txName" placeholder="مثلاً: راتب / غداء">
+      </div>
+      <div>
+        <label>المبلغ (جنيه)</label>
+        <input type="number" id="txAmount" placeholder="0">
+      </div>
+    </div>
+
+    <button class="btn btn-add" onclick="addTransaction()">+ إضافة العملية</button>
+  </div>
+
+  <!-- فلترة كشف الحساب -->
+  <div class="filter-bar">
+    <button class="filter-btn active" onclick="setFilter('all', this)">الكل</button>
+    <button class="filter-btn" onclick="setFilter('week', this)">أسبوعي (7 أيام)</button>
+    <button class="filter-btn" onclick="setFilter('month', this)">شهري</button>
+  </div>
+
+  <!-- أزرار التصدير والمشاركة -->
+  <div class="actions-bar">
+    <button class="action-btn btn-excel" onclick="exportExcel()">📊 تصدير Excel</button>
+    <button class="action-btn btn-pdf" onclick="exportPDF()">📄 حفظ PDF</button>
+    <button class="action-btn btn-share" onclick="shareReport()">📲 مشاركة واتساب</button>
+  </div>
+
+  <!-- قائمة العمليات -->
+  <ul id="txList"></ul>
+</div>
+
+<script>
+  const STORAGE_KEY = "my_budget_transactions_v1";
+  let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  let currentFilter = "all";
+
+  // دالة للحصول على تاريخ اليوم بالتوقيت المحلي
+  function getTodayLocal() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  // ضبط تاريخ اليوم تلقائيًا عند فتح الصفحة
+  document.getElementById("txDate").value = getTodayLocal();
+
+  function saveToStorage() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+  }
+
+  function addTransaction() {
+    const type = document.getElementById("txType").value;
+    const date = document.getElementById("txDate").value || getTodayLocal();
+    const name = document.getElementById("txName").value.trim();
+    const amount = Number(document.getElementById("txAmount").value);
+
+    if (!name || amount <= 0) {
+      alert("من فضلك اكتب البيان ومبلغًا صحيحًا");
+      return;
+    }
+
+    transactions.push({ id: Date.now(), type, date, name, amount });
+    saveToStorage();
+    render();
+
+    document.getElementById("txName").value = "";
+    document.getElementById("txAmount").value = "";
+    document.getElementById("txDate").value = getTodayLocal();
+  }
+
+  function deleteTransaction(id) {
+    transactions = transactions.filter(t => t.id !== id);
+    saveToStorage();
+    render();
+  }
+
+  function setFilter(filterType, btn) {
+    currentFilter = filterType;
+    document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    render();
+  }
+
+  function getFilteredTransactions() {
+    const todayStr = getTodayLocal();
+    const todayDate = new Date(todayStr + "T00:00:00");
+
+    return transactions
+      .filter(t => {
+        if (currentFilter === "all") return true;
+        if (currentFilter === "month") return t.date.slice(0, 7) === todayStr.slice(0, 7);
+        if (currentFilter === "week") {
+          const txDate = new Date(t.date + "T00:00:00");
+          const diffDays = (todayDate - txDate) / (1000 * 60 * 60 * 24);
+          return diffDays >= 0 && diffDays < 7;
+        }
+        return true;
+      })
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  }
+
+  function getTotals(list) {
+    let income = 0, expense = 0;
+    list.forEach(t => {
+      if (t.type === "income") income += t.amount;
+      else expense += t.amount;
+    });
+    return { income, expense, balance: income - expense };
+  }
+
+  function render() {
+    const filtered = getFilteredTransactions();
+    const { income, expense, balance } = getTotals(filtered);
+
+    document.getElementById("totalIncome").innerText = income + " ج";
+    document.getElementById("totalExpense").innerText = expense + " ج";
+    document.getElementById("totalBalance").innerText = balance + " ج";
+
+    const listEl = document.getElementById("txList");
+    listEl.innerHTML = "";
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="empty-msg">لا توجد عمليات مسجلة في هذه الفترة</div>`;
+      return;
+    }
+
+    filtered.forEach(t => {
+      const li = document.createElement("li");
+      li.className = t.type;
+      const sign = t.type === "income" ? "+" : "-";
+      li.innerHTML = `
+        <div class="tx-info">
+          <strong>${t.name}</strong>
+          <small>📅 ${t.date}</small>
+        </div>
+        <div class="tx-right">
+          <span class="tx-amount">${sign}${t.amount} ج</span>
+          <button class="delete-btn" onclick="deleteTransaction(${t.id})">حذف</button>
+        </div>
+      `;
+      listEl.appendChild(li);
+    });
+  }
+
+  function getFilterLabel() {
+    if (currentFilter === "week") return "أسبوعي (آخر 7 أيام)";
+    if (currentFilter === "month") return "شهري (" + getTodayLocal().slice(0, 7) + ")";
+    return "جميع العمليات";
+  }
+
+  function buildCSV() {
+    const filtered = getFilteredTransactions();
+    const { income, expense, balance } = getTotals(filtered);
+    let csv = "التاريخ,النوع,البيان,المبلغ (جنيه)\n";
+    filtered.forEach(t => {
+      const typeLabel = t.type === "income" ? "دخل" : "مصروف";
+      const safeName = `"${t.name.replace(/"/g, '""')}"`;
+      csv += `${t.date},${typeLabel},${safeName},${t.amount}\n`;
+    });
+    csv += `\nإجمالي الدخل,,,${income}\nإجمالي المصاريف,,,${expense}\nالرصيد المتبقي,,,${balance}\n`;
+    return csv;
+  }
+
+  // تصدير ملف Excel (CSV يدعم العربي)
+  function exportExcel() {
+    const filtered = getFilteredTransactions();
+    if (filtered.length === 0) { alert("لا توجد بيانات لتصديرها"); return; }
+
+    const blob = new Blob(["\uFEFF" + buildCSV()], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `كشف-حساب-${currentFilter}-${getTodayLocal()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // حفظ كـ PDF عبر طباعة المتصفح النظيفة
+  function exportPDF() {
+    const filtered = getFilteredTransactions();
+    if (filtered.length === 0) { alert("لا توجد بيانات لحفظها"); return; }
+    document.getElementById("printSubtitle").innerText =
+      `كشف حساب: ${getFilterLabel()} | تاريخ الاستخراج: ${getTodayLocal()}`;
+    window.print();
+  }
+
+  // مشاركة على واتساب أو تطبيقات الموبايل
+  async function shareReport() {
+    const filtered = getFilteredTransactions();
+    if (filtered.length === 0) { alert("لا توجد بيانات لمشاركتها"); return; }
+    const { income, expense, balance } = getTotals(filtered);
+
+    let text = `📊 *كشف حساب (${getFilterLabel()})*\n`;
+    text += `✅ الدخل: ${income} ج\n❌ المصاريف: ${expense} ج\n💰 المتبقي: ${balance} ج\n\n`;
+    filtered.forEach(t => {
+      const icon = t.type === "income" ? "➕" : "➖";
+      text += `${icon} ${t.date} | ${t.name}: ${t.amount} ج\n`;
+    });
+
+    const csvFile = new File(["\uFEFF" + buildCSV()], `statement-${getTodayLocal()}.csv`, { type: "text/csv" });
+
+    if (navigator.canShare && navigator.canShare({ files: [csvFile] })) {
+      try {
+        await navigator.share({ title: "كشف حساب", text, files: [csvFile] });
+        return;
+      } catch (e) {}
+    }
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "كشف حساب", text });
+        return;
+      } catch (e) {}
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+  }
+
+  render();
+</script>
+</body>
+</html>
